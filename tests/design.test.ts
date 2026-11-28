@@ -88,6 +88,15 @@ test("the host page keeps its strict CSP and loads no inline styles", async () =
   assert.doesNotMatch(viewer, /https?:\/\//i);
 });
 
+test("the host window hides the scrollbar without disabling scrolling", async () => {
+  const css = await read("src/renderer/host.css");
+
+  assert.match(css, /scrollbar-width:\s*none/);
+  assert.match(css, /::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
+  // Hiding the gutter must not clip the layout: nothing sets overflow:hidden on the page.
+  assert.doesNotMatch(css, /(?:^|\n)html\s*\{[^}]*overflow:\s*hidden/);
+});
+
 test("DESIGN.md documents the glass components it ships", async () => {
   const doc = await read("DESIGN.md");
 

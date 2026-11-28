@@ -13,6 +13,17 @@ body,
   min-height: 100%;
 }
 
+/* App window: sem barra de rolagem visível. O conteúdo continua rolável por roda/trackpad
+ * quando a janela é menor que o layout — some só a gutter, não o acesso. */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
 body {
   margin: 0;
   background: var(--farol-color-canvas-parchment);
