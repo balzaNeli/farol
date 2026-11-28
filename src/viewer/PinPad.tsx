@@ -84,12 +84,12 @@ export function PinPad({ initialPin, error, lockedUntilMs, busy, onSubmit }: Pin
       </div>
 
       {error !== null && (
-        <p className="pin-error" role="alert">
+        <p className="pin-error glass glass--dark" role="alert">
           {error}
         </p>
       )}
       {locked && (
-        <p className="pin-lock" role="status">
+        <p className="pin-lock glass glass--dark" role="status">
           Too many attempts. Try again in {Math.ceil(remainingMs / 1000)} s.
         </p>
       )}
@@ -100,7 +100,7 @@ export function PinPad({ initialPin, error, lockedUntilMs, busy, onSubmit }: Pin
             key={digit}
             ref={index === 0 ? firstRef : undefined}
             type="button"
-            className="pin-key"
+            className="pin-key glass glass--dark"
             disabled={disabled}
             onClick={() => press(digit)}
           >
@@ -109,14 +109,19 @@ export function PinPad({ initialPin, error, lockedUntilMs, busy, onSubmit }: Pin
         ))}
         <button
           type="button"
-          className="pin-key"
+          className="pin-key glass glass--dark"
           aria-label="Delete last digit"
           disabled={disabled || digits.length === 0}
           onClick={backspace}
         >
           ⌫
         </button>
-        <button type="button" className="pin-key" disabled={disabled} onClick={() => press("0")}>
+        <button
+          type="button"
+          className="pin-key glass glass--dark"
+          disabled={disabled}
+          onClick={() => press("0")}
+        >
           0
         </button>
         <button

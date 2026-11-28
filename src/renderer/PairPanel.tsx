@@ -38,36 +38,38 @@ export function PairPanel({ state }: { state: HostState | null }) {
   }
 
   return (
-    <section className="pair-panel" aria-label="Viewer pairing">
-      <div className="pin-block">
-        <span className="eyebrow">Viewer PIN</span>
-        <strong className="pin-digits">{pin === "" ? "------" : pin}</strong>
-        <span className={expired ? "countdown is-expired" : "countdown"} aria-live="polite">
-          {pin === ""
-            ? "Starting the host service..."
-            : expired
-              ? "Refreshing PIN..."
-              : `New PIN in ${seconds}s`}
-        </span>
-      </div>
+    <section className="pair-panel glass glass--dark" aria-label="Viewer pairing">
+      <div className="pair-top">
+        <div className="pin-block">
+          <span className="eyebrow">Viewer PIN</span>
+          <strong className="pin-digits">{pin === "" ? "------" : pin}</strong>
+          <span className={expired ? "countdown is-expired" : "countdown"} aria-live="polite">
+            {pin === ""
+              ? "Starting the host service..."
+              : expired
+                ? "Refreshing PIN..."
+                : `New PIN in ${seconds}s`}
+          </span>
+        </div>
 
-      <div className="qr-block">
-        {qrDataUrl ? (
-          <img
-            className="qr-image"
-            src={qrDataUrl}
-            alt="QR code for the viewer URL"
-            width={320}
-            height={320}
-          />
-        ) : (
-          <div className="qr-image qr-placeholder">
-            QR code
-            <br />
-            unavailable
-          </div>
-        )}
-        <span className="hint">Scan to open the viewer with the PIN filled in.</span>
+        <div className="qr-block">
+          {qrDataUrl ? (
+            <img
+              className="qr-image"
+              src={qrDataUrl}
+              alt="QR code for the viewer URL"
+              width={320}
+              height={320}
+            />
+          ) : (
+            <div className="qr-image qr-placeholder">
+              QR code
+              <br />
+              unavailable
+            </div>
+          )}
+          <span className="hint">Scan to open the viewer with the PIN filled in.</span>
+        </div>
       </div>
 
       <div className="url-block">
@@ -79,7 +81,11 @@ export function PairPanel({ state }: { state: HostState | null }) {
             {mdnsUrl !== null && (
               <div className="url-row" key={mdnsUrl}>
                 <code className="url">{mdnsUrl}</code>
-                <button className="copy-button" type="button" onClick={() => void copyUrl(mdnsUrl)}>
+                <button
+                  className="copy-button glass glass--dark"
+                  type="button"
+                  onClick={() => void copyUrl(mdnsUrl)}
+                >
                   {copiedUrl === mdnsUrl ? "Copied" : "Copy"}
                 </button>
               </div>
@@ -87,7 +93,11 @@ export function PairPanel({ state }: { state: HostState | null }) {
             {urls.map((url) => (
               <div className="url-row" key={url}>
                 <code className="url">{url}</code>
-                <button className="copy-button" type="button" onClick={() => void copyUrl(url)}>
+                <button
+                  className="copy-button glass glass--dark"
+                  type="button"
+                  onClick={() => void copyUrl(url)}
+                >
                   {copiedUrl === url ? "Copied" : "Copy"}
                 </button>
               </div>

@@ -1,56 +1,98 @@
-/* Farol — design tokens (DESIGN.md, adaptado ao domínio).
+/* Farol — design tokens (DESIGN.md: sistema PlayStation + camada Liquid Glass).
  *
  * Importado por src/renderer/host.css e src/viewer/viewer.css.
- * Nenhuma fonte de rede: pilha do sistema apenas. CSP-compatível (CSS estático).
+ * Nenhuma fonte ou recurso de rede: apenas a pilha local do sistema.
+ * CSP-compatível: isto é CSS estático empacotado pelo Vite, nada inline.
  */
 
-/* ===== Cores ===== */
 :root {
-  --farol-color-primary: #0066cc;
-  --farol-color-primary-focus: #0071e3;
-  --farol-color-primary-on-dark: #2997ff;
-  --farol-color-ink: #1d1d1f;
-  --farol-color-body: #1d1d1f;
+  /* ===== Marca ===== */
+  --farol-color-primary: #0070d1;
+  --farol-color-primary-pressed: #0064b7;
+  --farol-color-primary-active: #004d8d;
+  --farol-color-primary-focus: #0064b7;
+  --farol-color-primary-on-dark: #53b1ff;
+  --farol-color-on-primary: #ffffff;
+
+  /* Commerce: definido no sistema, reservado a ações de loja — o Farol não tem nenhuma. */
+  --farol-color-commerce: #d53b00;
+  --farol-color-commerce-pressed: #aa2f00;
+
+  /* ===== Canvas ===== */
+  --farol-color-canvas: #ffffff;
+  --farol-color-canvas-parchment: #f3f3f3;
+  --farol-color-surface-pearl: #f5f7fa;
+  --farol-color-surface-black: #000000;
+  --farol-color-surface-tile-1: #121314;
+  --farol-color-surface-tile-2: #181818;
+  --farol-color-surface-tile-3: #1f2024;
+
+  /* ===== Texto ===== */
+  --farol-color-ink: #000000;
+  --farol-color-ink-deep: #121314;
+  --farol-color-body: rgba(0, 0, 0, 0.6);
+  --farol-color-ink-muted-80: rgba(0, 0, 0, 0.72);
+  --farol-color-ink-muted-48: #6b6b6b;
   --farol-color-body-on-dark: #ffffff;
   --farol-color-body-muted: #cccccc;
-  --farol-color-ink-muted-80: #333333;
-  --farol-color-ink-muted-48: #7a7a7a;
-  --farol-color-divider-soft: #f0f0f0;
-  --farol-color-hairline: #e0e0e0;
-  --farol-color-canvas: #ffffff;
-  --farol-color-canvas-parchment: #f5f5f7;
-  --farol-color-surface-pearl: #fafafc;
-  --farol-color-surface-tile-1: #272729;
-  --farol-color-surface-tile-2: #2a2a2c;
-  --farol-color-surface-tile-3: #252527;
-  --farol-color-surface-black: #000000;
-  --farol-color-surface-chip-translucent: #d2d2d7;
-  --farol-color-on-primary: #ffffff;
+  --farol-color-mute-dark: rgba(229, 229, 229, 0.6);
   --farol-color-on-dark: #ffffff;
+  --farol-color-ash-light: #cccccc;
+  --farol-color-ash-dark: rgba(229, 229, 229, 0.2);
 
-  /* ===== Tipografia (sistema, sem rede) ===== */
-  --farol-font-display: "SF Pro Display", system-ui, -apple-system, sans-serif;
-  --farol-font-text: "SF Pro Text", system-ui, -apple-system, sans-serif;
+  /* ===== Linhas e divisores ===== */
+  --farol-color-hairline: #e5e5e5;
+  --farol-color-hairline-dark: rgba(229, 229, 229, 0.2);
+  --farol-color-divider-soft: #f3f3f3;
 
-  /* ===== Espaçamento ===== */
+  /* ===== Semântica ===== */
+  --farol-color-warning: #c81b3a;
+  --farol-color-warning-dark: #ff6b81;
+
+  /* ===== Liquid Glass =====
+   * O desfoque só é aplicado em `--blur`, para superfícies que realmente têm mídia atrás
+   * (barra de controles do player, overlay de reconexão). Sobre canvas chapado o efeito é
+   * só borda especular + preenchimento translúcido: mesmo visual, custo zero na Fire TV.
+   */
+  --farol-glass-blur: 18px;
+  --farol-glass-blur-strong: 28px;
+  --farol-glass-saturate: 140%;
+  --farol-glass-dark-bg: rgba(18, 19, 20, 0.55);
+  --farol-glass-dark-bg-strong: rgba(18, 19, 20, 0.82);
+  --farol-glass-dark-border: rgba(255, 255, 255, 0.24);
+  --farol-glass-dark-highlight: rgba(255, 255, 255, 0.45);
+  --farol-glass-light-bg: rgba(255, 255, 255, 0.62);
+  --farol-glass-light-bg-strong: rgba(255, 255, 255, 0.86);
+  --farol-glass-light-border: rgba(255, 255, 255, 0.72);
+  --farol-glass-light-highlight: rgba(255, 255, 255, 0.95);
+  --farol-glass-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+
+  /* ===== Tipografia (local; SST inexistente cai para Segoe/system, sem rede) ===== */
+  --farol-font-display: "PlayStation SST", "SST", "Segoe UI", system-ui, -apple-system, Helvetica,
+    Arial, sans-serif;
+  --farol-font-text: "PlayStation SST", "SST", "Segoe UI", system-ui, -apple-system, Helvetica, Arial,
+    sans-serif;
+
+  /* ===== Espaçamento (base 8px do DESIGN.md) ===== */
   --farol-space-xxs: 4px;
   --farol-space-xs: 8px;
   --farol-space-sm: 12px;
-  --farol-space-md: 17px;
+  --farol-space-md: 16px;
   --farol-space-lg: 24px;
   --farol-space-xl: 32px;
   --farol-space-xxl: 48px;
-  --farol-space-section: 80px;
+  --farol-space-section: 96px;
 
   /* ===== Raio ===== */
   --farol-rounded-none: 0px;
-  --farol-rounded-xs: 5px;
+  --farol-rounded-xs: 4px;
   --farol-rounded-sm: 8px;
-  --farol-rounded-md: 11px;
-  --farol-rounded-lg: 18px;
+  --farol-rounded-md: 8px;
+  --farol-rounded-lg: 16px;
   --farol-rounded-pill: 9999px;
   --farol-rounded-full: 9999px;
 
-  /* ===== Transição ===== */
+  /* ===== Movimento ===== */
   --farol-transition: 150ms ease;
+  --farol-transition-slow: 240ms ease;
 }

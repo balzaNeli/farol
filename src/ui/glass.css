@@ -1,0 +1,46 @@
+/* Liquid Glass utilities — DESIGN.md, "Liquid Glass Layer".
+ *
+ * Importado por src/renderer/host.css e src/viewer/viewer.css.
+ * CSS estático empacotado pelo Vite: nada inline, nada de rede.
+ *
+ * O desfoque é opt-in via `.glass--blur`, reservado a superfícies com mídia atrás.
+ * Sobre canvas chapado o material é só preenchimento translúcido + borda especular:
+ * mesmo resultado visual, custo zero de composição na Fire TV.
+ */
+
+.glass {
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 var(--farol-glass-dark-highlight);
+}
+
+.glass--dark {
+  background: var(--farol-glass-dark-bg);
+  border-color: var(--farol-glass-dark-border);
+  color: var(--farol-color-on-dark);
+}
+
+.glass--light {
+  background: var(--farol-glass-light-bg);
+  border-color: var(--farol-glass-light-border);
+  box-shadow: inset 0 1px 0 var(--farol-glass-light-highlight);
+  color: var(--farol-color-ink);
+}
+
+.glass--blur {
+  -webkit-backdrop-filter: blur(var(--farol-glass-blur)) saturate(var(--farol-glass-saturate));
+  backdrop-filter: blur(var(--farol-glass-blur)) saturate(var(--farol-glass-saturate));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass--blur {
+    background: var(--farol-glass-dark-bg-strong);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass--blur {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--farol-glass-dark-bg-strong);
+  }
+}

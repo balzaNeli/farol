@@ -1,4 +1,8 @@
 @import "./../ui/tokens.css";
+@import "./../ui/glass.css";
+
+/* Viewer (Fire TV / Silk, 10-foot UI): black canvas, PlayStation type, glass controls over video.
+ * Every interactive target is >= 44x44px and the focus ring survives black backgrounds and video. */
 
 * {
   box-sizing: border-box;
@@ -16,22 +20,24 @@ body {
   color: var(--farol-color-body-on-dark);
   font-family: var(--farol-font-text);
   font-size: 17px;
-  line-height: 1.47;
-  letter-spacing: -0.374px;
+  line-height: 1.5;
+  letter-spacing: 0.1px;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+p {
+  margin: 0;
 }
 
 button {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  transition: transform var(--farol-transition), border-color var(--farol-transition);
   -webkit-tap-highlight-color: transparent;
-}
-
-button:active:not(:disabled) {
-  transform: scale(0.95);
+  transition: background-color var(--farol-transition), border-color var(--farol-transition),
+    transform var(--farol-transition), opacity var(--farol-transition);
 }
 
 button:disabled {
@@ -40,19 +46,22 @@ button:disabled {
   transform: none;
 }
 
-/* 10-foot UI: foco D-pad bem visível da outra ponta da sala. */
+/* 10-foot UI: o foco do D-pad precisa cruzar a sala — anel claro + halo escuro para sobreviver
+   tanto ao canvas preto quanto a um vídeo claro. */
 button:focus-visible {
-  outline: 4px solid var(--farol-color-primary-focus);
-  outline-offset: 4px;
+  outline: 4px solid var(--farol-color-primary-on-dark);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 9px rgba(0, 0, 0, 0.75);
 }
 
+/* ===== Pairing screen ===== */
 .pair {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3vmin;
+  gap: clamp(16px, 3vmin, 32px);
   padding: 5vmin;
   text-align: center;
 }
@@ -60,80 +69,87 @@ button:focus-visible {
 .pair-header {
   display: flex;
   align-items: baseline;
-  gap: 1.5rem;
+  gap: clamp(12px, 1.5rem, 24px);
 }
 
 .pair-header h1 {
-  margin: 0;
   font-family: var(--farol-font-display);
-  font-size: clamp(2.25rem, 7vmin, 4rem);
-  font-weight: 600;
+  font-size: clamp(2.5rem, 7vmin, 4.5rem);
+  font-weight: 300;
   line-height: 1.1;
   letter-spacing: 0;
-  color: var(--farol-color-body-on-dark);
+  color: var(--farol-color-on-dark);
 }
 
 .pair-header span {
-  color: var(--farol-color-body-muted);
-  font-size: clamp(1.1rem, 3vmin, 1.75rem);
-  line-height: 1.43;
-  letter-spacing: -0.224px;
+  color: var(--farol-color-mute-dark);
+  font-size: clamp(0.9rem, 2vmin, 1.15rem);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .pair-hint,
 .pair-ended {
-  margin: 0;
-  font-size: clamp(1.1rem, 3vmin, 1.9rem);
-  line-height: 1.43;
-  letter-spacing: -0.224px;
+  max-width: 46ch;
+  font-size: clamp(1.05rem, 2.8vmin, 1.65rem);
+  line-height: 1.5;
+  letter-spacing: 0.1px;
   color: var(--farol-color-body-muted);
 }
 
 .pair-ended {
-  color: var(--farol-color-body-muted);
+  color: var(--farol-color-warning-dark);
 }
 
 .pinpad {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3vmin;
+  gap: clamp(16px, 3vmin, 32px);
+  width: min(100%, 640px);
 }
 
 .pin-slots {
   display: grid;
   grid-template-columns: repeat(6, minmax(2.75rem, 10vmin));
-  gap: 2vmin;
+  gap: clamp(8px, 2vmin, 20px);
 }
 
 .pin-slot {
   display: grid;
   place-items: center;
   aspect-ratio: 1 / 1.35;
-  border-bottom: 5px solid var(--farol-color-hairline);
-  font-size: clamp(2rem, 7vmin, 4rem);
+  border-bottom: 4px solid var(--farol-color-ash-dark);
+  border-radius: 8px 8px 0 0;
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--farol-font-display);
+  font-size: clamp(2rem, 7vmin, 3.5rem);
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
-  color: var(--farol-color-body-on-dark);
-  transition: border-color var(--farol-transition), transform var(--farol-transition);
+  color: var(--farol-color-on-dark);
+  transition: border-color var(--farol-transition), background-color var(--farol-transition);
 }
 
 .pin-slot.is-filled {
-  border-color: var(--farol-color-primary);
-  color: var(--farol-color-primary);
-  transform: scale(1.06);
+  border-bottom-color: var(--farol-color-primary);
+  background: rgba(0, 112, 209, 0.18);
+  color: var(--farol-color-on-dark);
 }
 
 .pin-error,
 .pin-lock {
-  margin: 0;
   min-height: 1.6em;
-  font-size: clamp(1.1rem, 3vmin, 1.8rem);
-  line-height: 1.43;
-  letter-spacing: -0.224px;
+  padding: 10px 18px;
+  border-radius: var(--farol-rounded-sm);
+  font-size: clamp(1rem, 2.5vmin, 1.35rem);
+  line-height: 1.5;
 }
 
 .pin-error {
-  color: var(--farol-color-ink-muted-48);
+  color: var(--farol-color-warning-dark);
+  border-color: rgba(255, 107, 129, 0.42);
 }
 
 .pin-lock {
@@ -143,56 +159,70 @@ button:focus-visible {
 .pin-keys {
   display: grid;
   grid-template-columns: repeat(3, minmax(5rem, 18vmin));
-  gap: 2vmin;
+  gap: clamp(8px, 2vmin, 18px);
+  width: 100%;
+  justify-content: center;
 }
 
 .pin-key {
-  aspect-ratio: 1.6;
-  min-width: 44px;
-  min-height: 44px;
-  font-size: clamp(1.75rem, 5vmin, 3.25rem);
-  font-weight: 600;
-  border-radius: var(--farol-rounded-sm);
-  border: 1px solid var(--farol-color-hairline);
-  background: var(--farol-color-canvas);
-  color: var(--farol-color-ink);
+  aspect-ratio: 1.45;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  border-radius: var(--farol-rounded-lg);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--farol-color-on-dark);
   font-family: var(--farol-font-text);
+  font-size: clamp(1.6rem, 4.6vmin, 2.75rem);
+  font-weight: 500;
+  transition: background-color var(--farol-transition), transform var(--farol-transition);
 }
 
-.pin-key:focus-visible {
-  outline: 4px solid var(--farol-color-primary-focus);
-  outline-offset: 2px;
+.pin-key:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pin-key:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(0.97);
 }
 
 .pin-connect {
-  border: none;
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  min-height: 64px;
+  padding: 12px 28px;
+  border: 0;
   border-radius: var(--farol-rounded-pill);
-  padding: 11px 22px;
   background: var(--farol-color-primary);
   color: var(--farol-color-on-primary);
-  font-weight: 600;
-  font-family: var(--farol-font-text);
-  font-size: 17px;
-  line-height: 1.47;
-  letter-spacing: -0.374px;
+  font-size: clamp(1.1rem, 2.8vmin, 1.6rem);
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .pin-connect:hover:not(:disabled) {
-  background: var(--farol-color-primary);
+  background: var(--farol-color-primary-pressed);
+}
+
+.pin-connect:active:not(:disabled) {
+  background: var(--farol-color-primary-active);
+  transform: scale(0.99);
 }
 
 .pin-connect:focus-visible {
-  outline: 2px solid var(--farol-color-primary-focus);
-  outline-offset: 2px;
+  outline-color: var(--farol-color-on-dark);
 }
 
-/* Player — preto puro, overscan de 5% nas bordas (TV). */
+/* ===== Player — preto puro, overscan de 5% nas bordas (TV). ===== */
 .watch {
   position: fixed;
   inset: 0;
   padding: 5vmin;
   background: var(--farol-color-surface-black);
 }
+
 .watch[data-fullscreen="true"] {
   padding: 0;
 }
@@ -209,58 +239,80 @@ button:focus-visible {
 .watch-message {
   position: absolute;
   inset: 0;
-  margin: 0;
   display: grid;
   place-items: center;
   padding: 5vmin;
   font-size: clamp(1.25rem, 3.5vmin, 2.5rem);
-  color: var(--farol-color-body-on-dark);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--farol-color-on-dark);
 }
 
+/* Overlay: scrim leve + painel de vidro; o vídeo nunca recebe blur. */
 .watch-reconnect {
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3vmin;
+  display: grid;
+  place-items: center;
   padding: 5vmin;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.watch-reconnect-panel {
+  display: grid;
+  justify-items: center;
+  gap: clamp(16px, 3vmin, 32px);
+  width: min(100%, 70vmin);
+  padding: clamp(24px, 5vmin, 48px);
+  border-radius: var(--farol-rounded-lg);
   text-align: center;
-  font-size: clamp(1.25rem, 3.5vmin, 2.5rem);
-  color: var(--farol-color-body-on-dark);
+  font-size: clamp(1.1rem, 2.8vmin, 1.7rem);
+  line-height: 1.5;
+  color: var(--farol-color-on-dark);
 }
 
-.watch-reconnect p {
-  margin: 0;
-}
-
-.watch-reconnect button {
-  padding: 2vmin 4vmin;
-  font-size: clamp(1rem, 2.8vmin, 1.75rem);
-  border: none;
+.glass-button {
+  min-height: 48px;
+  padding: 12px 28px;
+  border: 0;
   border-radius: var(--farol-rounded-pill);
-  color: #0b0b0b;
   background: var(--farol-color-primary);
+  color: var(--farol-color-on-primary);
+  font-size: clamp(1rem, 2.6vmin, 1.4rem);
   font-weight: 700;
-  font-family: var(--farol-font-text);
+  letter-spacing: 0.45px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
-.watch-reconnect button:hover:not(:disabled) {
-  background: var(--farol-color-primary);
+.glass-button:hover:not(:disabled) {
+  background: var(--farol-color-primary-pressed);
+}
+
+.glass-button:active:not(:disabled) {
+  background: var(--farol-color-primary-active);
+  transform: scale(0.98);
+}
+
+.glass-button:focus-visible {
+  outline-color: var(--farol-color-on-dark);
 }
 
 .watch-controls {
   position: absolute;
-  left: 5vmin;
-  right: 5vmin;
+  left: 50%;
   bottom: 5vmin;
+  z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 2vmin;
-  transition: opacity 0.25s ease;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 10vmin);
+  padding: 8px;
+  border-radius: var(--farol-rounded-pill);
+  transform: translateX(-50%);
+  transition: opacity var(--farol-transition-slow);
 }
 
 .watch-controls.is-hidden {
@@ -268,35 +320,53 @@ button:focus-visible {
   pointer-events: none;
 }
 
-.watch-controls button {
+.watch-control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   min-width: 44px;
-  min-height: 44px;
-  padding: 2vmin 4vmin;
-  font-size: clamp(1rem, 2.8vmin, 1.75rem);
-  font-weight: 600;
-  font-family: var(--farol-font-text);
-  background: rgba(210, 210, 215, 0.64);
-  border: 1px solid var(--farol-color-hairline);
+  min-height: 48px;
+  padding: 10px 22px;
+  border: 1px solid transparent;
   border-radius: var(--farol-rounded-pill);
-  color: var(--farol-color-ink);
-  transition: background var(--farol-transition), border-color var(--farol-transition);
+  background: transparent;
+  color: var(--farol-color-on-dark);
+  font-size: clamp(0.95rem, 2.4vmin, 1.35rem);
+  font-weight: 600;
+  letter-spacing: 0.324px;
+  white-space: nowrap;
 }
 
-.watch-controls button:hover:not(:disabled) {
-  background: rgba(210, 210, 215, 0.8);
-  border-color: var(--farol-color-hairline);
+.watch-control svg {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
-.watch-controls button:focus-visible {
-  outline: 4px solid var(--farol-color-primary-on-dark);
-  outline-offset: 2px;
+.watch-control:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--farol-glass-dark-border);
 }
 
-.watch-controls button.is-attention {
-  border-color: var(--farol-color-body-muted);
+.watch-control:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(0.97);
+}
+
+.watch-control.is-attention {
+  background: var(--farol-color-primary);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.watch-control.is-attention:hover:not(:disabled) {
+  background: var(--farol-color-primary-pressed);
 }
 
 .watch-debug {
@@ -304,10 +374,11 @@ button:focus-visible {
   top: 5vmin;
   left: 5vmin;
   margin: 0;
-  padding: 1.5vmin 2vmin;
-  background: rgba(0, 0, 0, 0.65);
-  border: 1px solid var(--farol-color-hairline);
-  font: 1rem/1.5 ui-monospace, monospace;
+  padding: 10px 14px;
+  border: 1px solid var(--farol-color-hairline-dark);
+  border-radius: var(--farol-rounded-sm);
+  background: rgba(0, 0, 0, 0.72);
+  font: 12px/1.5 ui-monospace, "Segoe UI Mono", monospace;
   white-space: pre;
   pointer-events: none;
   color: var(--farol-color-body-muted);

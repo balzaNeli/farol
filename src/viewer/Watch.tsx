@@ -495,39 +495,68 @@ audio  ${stats.audio === null ? "n/a" : `${Math.round(stats.audio * 100)}%`}`}
 
       {connection.phase === "reconnecting" && (
         <div className="watch-reconnect" role="status">
-          <p>
-            Connection lost. Reconnecting... ({connection.restarts}/{MAX_ICE_RESTARTS})
-          </p>
+          <div className="watch-reconnect-panel glass glass--dark glass--blur">
+            <p>
+              Connection lost. Reconnecting... ({connection.restarts}/{MAX_ICE_RESTARTS})
+            </p>
+          </div>
         </div>
       )}
 
       {connection.phase === "lost" && (
         <div className="watch-reconnect">
-          <p role="alert">The connection was lost.</p>
-          <button
-            ref={reconnectRef}
-            type="button"
-            onClick={() => finishRef.current("Connection lost. Pair again.")}
-          >
-            Pair again
-          </button>
+          <div className="watch-reconnect-panel glass glass--dark glass--blur">
+            <p role="alert">The connection was lost.</p>
+            <button
+              ref={reconnectRef}
+              type="button"
+              className="glass-button"
+              onClick={() => finishRef.current("Connection lost. Pair again.")}
+            >
+              Pair again
+            </button>
+          </div>
         </div>
       )}
 
-      <div className={controls ? "watch-controls" : "watch-controls is-hidden"}>
+      <div
+        className={
+          controls
+            ? "watch-controls glass glass--dark glass--blur"
+            : "watch-controls glass glass--dark glass--blur is-hidden"
+        }
+        role="group"
+        aria-label="Player controls"
+      >
         <button
           ref={muteRef}
-          className={needsSound ? "is-attention" : undefined}
+          className={needsSound ? "watch-control is-attention" : "watch-control"}
           type="button"
           onClick={() => void toggleMute()}
         >
-          {muted ? (needsSound ? "Press OK for sound" : "Sound") : "Mute"}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            <path
+              d={
+                muted
+                  ? "M17 9l5 6M22 9l-5 6"
+                  : "M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"
+              }
+            />
+          </svg>
+          <span>{muted ? (needsSound ? "Press OK for sound" : "Sound") : "Mute"}</span>
         </button>
-        <button type="button" onClick={() => void toggleFullscreen()}>
-          {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+        <button type="button" className="watch-control" onClick={() => void toggleFullscreen()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+          <span>{fullscreen ? "Exit fullscreen" : "Fullscreen"}</span>
         </button>
-        <button type="button" onClick={stopWatching}>
-          Stop
+        <button type="button" className="watch-control" onClick={stopWatching}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="1.5" />
+          </svg>
+          <span>Stop</span>
         </button>
       </div>
     </div>

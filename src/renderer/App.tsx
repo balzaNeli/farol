@@ -192,12 +192,24 @@ export function App() {
 
   return (
     <main className="host">
-      <header className="host-header">
-        <div className="brand">
-          <h1>Farol</h1>
-          <p>Share your screen and system audio over your local Wi-Fi.</p>
+      <header className="host-hero">
+        <div className="host-brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              <path d="M16 3v4M16 25v4M4.6 9.2l3 2.4M24.4 9.2l-3 2.4M3 18h4M25 18h4" />
+              <circle cx="16" cy="16" r="5" />
+            </svg>
+          </span>
+          <div className="brand-copy">
+            <h1>Farol</h1>
+            <p>Share your screen and system audio over your local Wi-Fi.</p>
+          </div>
         </div>
-        <span className={viewer === null ? "viewer-pill" : "viewer-pill is-live"}>
+        <span
+          className={
+            viewer === null ? "viewer-pill glass glass--dark" : "viewer-pill is-live glass glass--dark"
+          }
+        >
           <span className="dot" />
           {viewer === null ? "Waiting for viewer" : `Viewer: ${viewerLabel(viewer.userAgent)}`}
         </span>
@@ -224,7 +236,7 @@ export function App() {
             </label>
             <button
               type="button"
-              className="icon-button"
+              className="icon-button glass glass--light"
               aria-label="Refresh sources"
               title="Refresh sources"
               onClick={() => void loadSources()}
@@ -269,7 +281,7 @@ export function App() {
           <div className="actions">
             <button
               type="button"
-              className={active ? "primary is-active" : "primary"}
+              className={active ? "primary is-stop" : "primary"}
               onClick={() => (active ? stop() : void start())}
               disabled={!active && (sourcesLoading || sourceId === "")}
             >
@@ -310,23 +322,25 @@ export function App() {
             )}
           </div>
 
-          <video
-            ref={videoRef}
-            className="preview"
-            hidden={state.status !== "live"}
-            autoPlay
-            playsInline
-            muted
-          />
-          {state.status !== "live" && (
-            <div className="preview-placeholder" aria-live="polite">
-              <svg viewBox="0 0 48 48" aria-hidden="true">
-                <rect x="5" y="8" width="38" height="27" rx="3" />
-                <path d="M17 41h14M24 35v6" />
-              </svg>
-              <span>Preview will appear when mirroring starts.</span>
-            </div>
-          )}
+          <div className="preview-stage">
+            <video
+              ref={videoRef}
+              className="preview"
+              hidden={state.status !== "live"}
+              autoPlay
+              playsInline
+              muted
+            />
+            {state.status !== "live" && (
+              <div className="preview-placeholder" aria-live="polite">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect x="5" y="8" width="38" height="27" rx="3" />
+                  <path d="M17 41h14M24 35v6" />
+                </svg>
+                <span>Preview will appear when mirroring starts.</span>
+              </div>
+            )}
+          </div>
         </section>
       </div>
     </main>

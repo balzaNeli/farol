@@ -36,23 +36,23 @@ export function LiveStatus({
 
   return (
     <dl className="live-status" aria-label="Live transmission status">
-      <div>
+      <div className="metric">
         <dt>Send</dt>
         <dd>{fpsText}</dd>
       </div>
-      <div>
+      <div className="metric">
         <dt>Bitrate</dt>
         <dd>{bitrateText}</dd>
       </div>
-      <div>
+      <div className="metric">
         <dt>Quality</dt>
         <dd>{live !== null ? quality : EMPTY}</dd>
       </div>
-      <div>
+      <div className="metric">
         <dt>Audio</dt>
         <dd>{live !== null ? (audio ? "On" : "Off") : EMPTY}</dd>
       </div>
-      <div>
+      <div className="metric">
         <dt>Encoder</dt>
         <dd>{live !== null ? encoderLabel(live.limitReason) : EMPTY}</dd>
       </div>
