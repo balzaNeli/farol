@@ -318,7 +318,11 @@ export function App() {
             {audioSupported === null && <p className="muted">Checking system audio support...</p>}
             {audioSupported === false && <p className="muted">System audio is unavailable on this OS. Video only.</p>}
             {audioSupported === true && audioChecked && (
-              <p className="muted">The viewer hears all system audio, not one app.</p>
+              <p className="muted">
+                The viewer hears all system audio, not one app. Muffled sound on Windows? Disable
+                audio enhancements on the output device: Control Panel &gt; Sound &gt; Properties
+                &gt; Enhancements &gt; Disable all enhancements.
+              </p>
             )}
           </div>
 

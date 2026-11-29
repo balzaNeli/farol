@@ -227,6 +227,10 @@ button:focus-visible {
   padding: 0;
 }
 
+.watch[data-fullscreen="true"][data-cursor-hidden] {
+  cursor: none;
+}
+
 .watch-video {
   width: 100%;
   height: 100%;

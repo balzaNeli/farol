@@ -18,6 +18,11 @@ const FIRST_MEDIA_TIMEOUT_MS = 10_000;
 // Limite de candidatos ICE pendentes antes da oferta remota. Impede que um peer com token
 // válido encha a memória da TV com ICE antes da primeira oferta.
 const MAX_PENDING_ICE = 50;
+// Em fullscreen, o cursor do mouse some após CURSOR_HIDE_MS sem movimentação do ponteiro e
+// reaparece ao mover o mouse/ponteiro ou ao exibir os controles. Fora do fullscreen o navegador
+// mantém o cursor visível (comportamento padrão). Não interfere na navegação por D-pad/teclado,
+// que não move o ponteiro e mantém o foco visível nos botões.
+const CURSOR_HIDE_MS = 3000;
 
 type WatchProps = { token: string; debug: boolean; onEnded: (message: string) => void };
 
@@ -57,6 +62,7 @@ export function Watch({ token, debug, onEnded }: WatchProps) {
   const socketRef = useRef<WebSocket | null>(null);
   const finishRef = useRef<(message: string) => void>(() => undefined);
   const hideTimer = useRef<number | null>(null);
+  const cursorTimer = useRef<number | null>(null);
   const connectionRef = useRef<ConnectionState>(initialConnection);
   const needsSoundRef = useRef(false);
   const controlsRef = useRef(true);
@@ -69,17 +75,41 @@ export function Watch({ token, debug, onEnded }: WatchProps) {
   const [controls, setControls] = useState(true);
   const [stats, setStats] = useState<DebugInfo | null>(null);
 
+  // Mostra o cursor do ponteiro: usado ao mexer o mouse, mostrar os controles ou sair do fullscreen.
+  const showCursor = useCallback(() => {
+    if (cursorTimer.current !== null) {
+      window.clearTimeout(cursorTimer.current);
+      cursorTimer.current = null;
+    }
+    const shell = shellRef.current;
+    if (shell !== null) shell.removeAttribute("data-cursor-hidden");
+  }, []);
+
+  // Esconde o cursor depois de CURSOR_HIDE_MS sem ponteiro, só quando em fullscreen. É disparado
+  // depois de os controles sumirem (showControls) ou ao entrar em fullscreen com controles escondidos.
+  const scheduleCursorHide = useCallback(() => {
+    if (!fullscreen) return;
+    showCursor(); // cancela qualquer timer pendente
+    cursorTimer.current = window.setTimeout(() => {
+      cursorTimer.current = null;
+      const shell = shellRef.current;
+      if (shell !== null) shell.setAttribute("data-cursor-hidden", "true");
+    }, CURSOR_HIDE_MS);
+  }, [fullscreen, showCursor]);
+
   const showControls = useCallback(() => {
     setControls(true);
     controlsRef.current = true;
+    showCursor(); // controles visíveis → ponteiro visível
     if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
       if (!needsSoundRef.current) {
         controlsRef.current = false;
         setControls(false);
+        if (fullscreen) scheduleCursorHide();
       }
     }, 5000);
-  }, []);
+  }, [scheduleCursorHide, fullscreen, showCursor]);
 
   useEffect(() => {
     needsSoundRef.current = needsSound;
@@ -105,25 +135,34 @@ export function Watch({ token, debug, onEnded }: WatchProps) {
 
   useEffect(() => {
     showControls();
-    const onPointer = () => showControls();
+    const onPointer = () => {
+      showCursor(); // ponteiro moveu → cursor de volta
+      showControls();
+    };
     window.addEventListener("pointermove", onPointer);
     window.addEventListener("pointerdown", onPointer);
     return () => {
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("pointerdown", onPointer);
       if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      if (cursorTimer.current !== null) window.clearTimeout(cursorTimer.current);
     };
-  }, [showControls]);
+  }, [showControls, showCursor]);
 
   useEffect(() => {
     muteRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement !== null);
+    const onChange = () => {
+      const isFull = document.fullscreenElement !== null;
+      setFullscreen(isFull);
+      if (!isFull) showCursor(); // fora do fullscreen, o navegador cuida do cursor
+      else if (!controls) scheduleCursorHide(); // fullscreen com controles escondidos: esconde o ponteiro
+    };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
+  }, [showCursor, scheduleCursorHide, controls]);
 
   useEffect(() => {
     let disposed = false;
