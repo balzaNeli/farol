@@ -20,6 +20,26 @@ export type AudioEncodingParams = {
   maxAverageBitrate: number;
 };
 
+/** Constraints de captura do loopback de sistema (não é microfone). */
+export type AudioCaptureConstraints = {
+  echoCancellation: boolean;
+  noiseSuppression: boolean;
+  autoGainControl: boolean;
+};
+
+/**
+ * `getDisplayMedia({ audio })` aceita booleano ou `MediaTrackConstraints`. Passar `true`
+ * entrega o mix de saída ao pipeline de voz do Chromium (AEC/NS/AGC), que remove graves e
+ * achata a imagem estéreo — o som "oco" reportado na Fire TV. Pedir o loopback com esses
+ * três processadores desligados preserva o que o Windows envia ao dispositivo de saída.
+ * Sem áudio concedido, devolve `false` para não criar uma trilha vazia.
+ */
+export function audioCaptureConstraints(wanted: boolean): AudioCaptureConstraints | false {
+  return wanted
+    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    : false;
+}
+
 /** Parâmetros de encoding do áudio de sistema (Opus fullband estéreo). */
 export function audioEncodingParams(): AudioEncodingParams {
   return {

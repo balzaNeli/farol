@@ -9,6 +9,7 @@ type FakeTrack = {
   kind: string;
   enabled: boolean;
   stopped: boolean;
+  contentHint: string;
   applyConstraints?: (c: unknown) => Promise<void>;
   getSettings?: () => { displaySurface?: string };
   stop: () => void;
@@ -19,6 +20,7 @@ function fakeTrack(kind: string): FakeTrack {
     kind,
     enabled: true,
     stopped: false,
+    contentHint: "",
     getSettings: () => ({}),
     applyConstraints: async () => undefined,
     stop() {
@@ -148,7 +150,7 @@ function fakeStream(video: FakeTrack, audio: FakeTrack | null): FakeStream {
 
 const createdPCs: FakePC[] = [];
 const intervalCallbacks: Array<() => unknown> = [];
-let getDisplayMediaImpl: (() => Promise<FakeStream>) | null = null;
+let getDisplayMediaImpl: ((constraints?: unknown) => Promise<FakeStream>) | null = null;
 let mirrorStartImpl: ((req: unknown) => Promise<{ audio: boolean }>) | null = null;
 
 let originalNavigator: unknown;
@@ -186,10 +188,10 @@ function installBrowserMocks(): void {
   Object.defineProperty(globalThis, "navigator", {
     value: {
       mediaDevices: {
-        getDisplayMedia: async () => {
+        getDisplayMedia: async (constraints?: unknown) => {
           if (!getDisplayMediaImpl)
             throw new DOMException("no impl", "NotSupportedError");
-          return getDisplayMediaImpl();
+          return getDisplayMediaImpl(constraints);
         },
       },
     },
@@ -1060,6 +1062,37 @@ test("stats: expõe métricas ao onChange e zera no stop", async (t) => {
       configurable: true,
     });
   });
+});
+
+test("start(): pede o loopback sem cancelamento de eco, supressão de ruído ou ganho automático", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const audio = fakeTrack("audio");
+  const stream = fakeStream(video, audio);
+
+  let capturedConstraints: unknown = null;
+  getDisplayMediaImpl = async (constraints?: unknown) => {
+    capturedConstraints = constraints;
+    return stream;
+  };
+  mirrorStartImpl = async () => ({ audio: true });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  const started = await mirror.start({ sourceId: "screen", quality: "1080p", audio: true });
+  assert.equal(started.ok, true, `start falhou: ${(started as { error?: string }).error ?? "desconhecido"}`);
+
+  const constraints = capturedConstraints as { video?: unknown; audio?: unknown } | null;
+  assert.equal(constraints?.video, true, "a captura de vídeo continua habilitada");
+  assert.deepEqual(
+    constraints?.audio,
+    { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    "o loopback do sistema não pode ser tratado como microfone",
+  );
+  assert.equal(audio.contentHint, "music", "o loopback é música, não voz: sem processamento de fala");
+
+  t.after(() => resetMocks());
 });
 
 test("start(): áudio recebe parâmetros de fidelidade (Opus fullband estéreo)", async (t) => {

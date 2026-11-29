@@ -21,3 +21,15 @@ test("opusCodecParams: Opus fullband estéreo a 128 kbps no fmtp negociado", asy
 
   t.after(() => undefined);
 });
+
+test("audioCaptureConstraints: loopback do sistema sem processamento de voz", async (t) => {
+  const { audioCaptureConstraints } = await import("../src/shared/audio-params.ts");
+  assert.deepEqual(audioCaptureConstraints(true), {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+  });
+  assert.equal(audioCaptureConstraints(false), false, "sem áudio não deve pedir trilha de áudio");
+
+  t.after(() => undefined);
+});

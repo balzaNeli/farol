@@ -16,7 +16,12 @@ import {
 import type { Quality, StartRequest } from "../shared/ipc.ts";
 import type { Signal } from "../shared/protocol.ts";
 import { canRestartIce, RTC_CONFIG } from "../shared/rtc.ts";
-import { audioEncodingParams, opusCodecParams, type AudioEncodingParams } from "../shared/audio-params.ts";
+import {
+  audioCaptureConstraints,
+  audioEncodingParams,
+  opusCodecParams,
+  type AudioEncodingParams,
+} from "../shared/audio-params.ts";
 
 export type MirrorStatus = "idle" | "starting" | "waiting" | "live" | "reconnecting" | "error";
 
@@ -388,7 +393,7 @@ export function createMirror(): Mirror {
 
       const capture = await navigator.mediaDevices.getDisplayMedia({
         video: true,
-        audio: granted.audio,
+        audio: audioCaptureConstraints(granted.audio),
       });
       if (run !== generation) {
         for (const track of capture.getTracks()) track.stop();
@@ -507,7 +512,12 @@ export function createMirror(): Mirror {
         }, 3000);
       }
       const audio = capture.getAudioTracks()[0] ?? null;
-      if (audio !== null) audioSender = peer.addTrack(audio, capture);
+      if (audio !== null) {
+        // Sinaliza ao encoder que o conteúdo é música, não fala: evita o processamento
+        // de voz que deixa o mix de saída oco. Feito antes do addTrack/offer.
+        audio.contentHint = "music";
+        audioSender = peer.addTrack(audio, capture);
+      }
       if (audio !== null && audioSender !== null) {
         try {
           await applyAudioParams(audioSender, audioEncodingParams());
