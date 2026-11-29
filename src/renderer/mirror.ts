@@ -16,7 +16,7 @@ import {
 import type { Quality, StartRequest } from "../shared/ipc.ts";
 import type { Signal } from "../shared/protocol.ts";
 import { canRestartIce, RTC_CONFIG } from "../shared/rtc.ts";
-import { audioEncodingParams, type AudioEncodingParams } from "../shared/audio-params.ts";
+import { audioEncodingParams, opusCodecParams, type AudioEncodingParams } from "../shared/audio-params.ts";
 
 export type MirrorStatus = "idle" | "starting" | "waiting" | "live" | "reconnecting" | "error";
 
@@ -312,6 +312,34 @@ export function createMirror(): Mirror {
     await sender.setParameters(p);
   }
 
+  type OpusCodec = RTCRtpCodec & { parameters?: Record<string, string> };
+
+  /**
+   * Força Opus fullband estéreo na oferta do host (setCodecPreferences, antes de
+   * createOffer). setParameters limita o bitrate do encoder, mas não mexe no fmtp
+   * negociado (stereo / maxaveragebitrate / maxplaybackrate): sem isso o Opus pode
+   * cair em narrowband/mono — vozes passam, instrumentos perdem corpo. Espelha o
+   * preferH264 do vídeo: nenhuma cirurgia no SDP, viewer inalterado (receive-only).
+   */
+  async function applyAudioCodecPreferences(
+    peer: RTCPeerConnection,
+    audio: MediaStreamTrack,
+  ): Promise<void> {
+    const transceiver = peer.getTransceivers().find((entry) => entry.sender.track === audio);
+    const capabilities = RTCRtpSender.getCapabilities("audio");
+    if (transceiver === undefined || capabilities === null) return;
+    const opus = capabilities.codecs.find((c): c is OpusCodec => /^audio\/opus$/i.test(c.mimeType));
+    if (opus === undefined) return;
+    const preferred: OpusCodec = {
+      ...opus,
+      parameters: {
+        ...(opus.parameters ?? {}),
+        ...opusCodecParams(),
+      },
+    };
+    transceiver.setCodecPreferences([preferred]);
+  }
+
   async function offer(restart = false): Promise<OfferOutcome> {
     const peer = pc;
     if (peer === null) return "failed";
@@ -480,7 +508,7 @@ export function createMirror(): Mirror {
       }
       const audio = capture.getAudioTracks()[0] ?? null;
       if (audio !== null) audioSender = peer.addTrack(audio, capture);
-      if (audioSender !== null) {
+      if (audio !== null && audioSender !== null) {
         try {
           await applyAudioParams(audioSender, audioEncodingParams());
         } catch (err) {
@@ -488,12 +516,19 @@ export function createMirror(): Mirror {
           const message = err instanceof Error ? err.message : String(err);
           emit({ error: `Áudio: parâmetros de fidelidade não aplicados: ${message}` });
         }
+        try {
+          await applyAudioCodecPreferences(peer, audio);
+        } catch (err) {
+          // Não impede o início da transmissão: apenas aviso não-crítico para a UI.
+          const message = err instanceof Error ? err.message : String(err);
+          emit({ error: `Áudio: codec Opus não negociado: ${message}` });
+        }
       }
 
-      const transceiver = peer.getTransceivers().find((entry) => entry.sender.track === video);
-      const capabilities = RTCRtpSender.getCapabilities("video");
-      if (transceiver !== undefined && capabilities !== null) {
-        transceiver.setCodecPreferences(preferH264(capabilities.codecs));
+      const videoTransceiver = peer.getTransceivers().find((entry) => entry.sender.track === video);
+      const videoCapabilities = RTCRtpSender.getCapabilities("video");
+      if (videoTransceiver !== undefined && videoCapabilities !== null) {
+        videoTransceiver.setCodecPreferences(preferH264(videoCapabilities.codecs));
       }
 
       peer.onicecandidate = (event) => {

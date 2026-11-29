@@ -9,3 +9,15 @@ test("audioEncodingParams: Opus fullband estéreo com bitrate que preserva a def
 
   t.after(() => undefined);
 });
+
+test("opusCodecParams: Opus fullband estéreo a 128 kbps no fmtp negociado", async (t) => {
+  const { opusCodecParams } = await import("../src/shared/audio-params.ts");
+  const params = opusCodecParams();
+  assert.equal(params.stereo, "1");
+  assert.equal(params.maxaveragebitrate, "128000");
+  assert.equal(params.maxplaybackrate, "48000");
+  assert.equal(params.minptime, "10");
+  assert.equal(params.useinbandfec, "1");
+
+  t.after(() => undefined);
+});

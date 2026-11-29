@@ -64,7 +64,7 @@ type FakePC = {
   getConfiguration: () => { iceServers: [] };
   addTrack: (t: FakeTrack) => FakeSender;
   getSenders: () => FakeSender[];
-  getTransceivers: () => Array<{ sender: { track: FakeTrack | null } }>;
+  getTransceivers: () => Array<{ sender: { track: FakeTrack | null }; setCodecPreferences: (c: unknown) => void }>;
   setCodecPreferences: () => void;
   createOffer: () => Promise<{ sdp: string }>;
   setLocalDescription: (d: { sdp: string }) => Promise<void>;
@@ -80,7 +80,7 @@ function fakePC(): FakePC {
   let connectionState = "connecting";
   let closed = false;
   const senders: FakeSender[] = [];
-  const transceivers: Array<{ sender: { track: FakeTrack | null } }> = [];
+  const transceivers: Array<{ sender: { track: FakeTrack | null }; setCodecPreferences: (c: unknown) => void }> = [];
   const pc: FakePC = {
     get connectionState() {
       return connectionState;
@@ -1110,6 +1110,80 @@ test("start(): áudio recebe parâmetros de fidelidade (Opus fullband estéreo)"
     128_000,
     "sender de áudio deve aplicar maxAverageBitrate 128 kbps",
   );
+
+  t.after(() => {
+    resetMocks();
+    Object.defineProperty(globalThis, "RTCPeerConnection", {
+      value: RealRTCPC,
+      writable: true,
+      configurable: true,
+    });
+  });
+});
+
+test("start(): negocia Opus fullband estéreo no transceiver de áudio", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const audio = fakeTrack("audio");
+  const stream = fakeStream(video, audio);
+
+  // O mock de navegador devolve codecs vazios; força Opus no áudio para que
+  // applyAudioCodecPreferences encontre o codec e chame setCodecPreferences.
+  Object.defineProperty(globalThis, "RTCRtpSender", {
+    value: {
+      getCapabilities: (kind: string) =>
+        kind === "audio"
+          ? { codecs: [{ mimeType: "audio/opus", clockRate: 48000, channels: 2 }] }
+          : { codecs: [] },
+    },
+    writable: true,
+    configurable: true,
+  });
+
+  let capturedCodecPrefs: unknown = null;
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: true });
+  const RealRTCPC = globalThis.RTCPeerConnection;
+  Object.defineProperty(globalThis, "RTCPeerConnection", {
+    value: class {
+      constructor() {
+        const pc = fakePC();
+        const origAddTrack = pc.addTrack.bind(pc);
+        pc.addTrack = ((t: FakeTrack) => {
+          const sender = origAddTrack(t);
+          if (t.kind === "audio") {
+            const transceiver = pc.getTransceivers().find((entry) => entry.sender.track === t)!;
+            const original = transceiver.setCodecPreferences.bind(transceiver);
+            transceiver.setCodecPreferences = (c: unknown) => {
+              capturedCodecPrefs = c;
+              original(c);
+            };
+          }
+          return sender;
+        }) as FakePC["addTrack"];
+        return pc;
+      }
+    } as unknown,
+    writable: true,
+    configurable: true,
+  });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+
+  const started = await mirror.start({ sourceId: "screen", quality: "1080p", audio: true });
+  assert.equal(started.ok, true, `start falhou: ${(started as { error?: string }).error ?? "desconhecido"}`);
+
+  const prefs = capturedCodecPrefs as
+    | Array<{ mimeType: string; parameters?: Record<string, string> }>
+    | null;
+  assert.ok(Array.isArray(prefs) && prefs.length === 1, "setCodecPreferences chamado com um codec");
+  assert.equal(prefs![0]!.mimeType.toLowerCase(), "audio/opus", "codec preferido é Opus");
+  const p = prefs![0]!.parameters ?? {};
+  assert.equal(p.stereo, "1", "Opus estéreo negociado");
+  assert.equal(p.maxaveragebitrate, "128000", "Opus com bitrate médio de 128 kbps");
+  assert.equal(p.maxplaybackrate, "48000", "Opus fullband a 48 kHz");
 
   t.after(() => {
     resetMocks();
