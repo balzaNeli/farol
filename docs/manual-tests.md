@@ -362,3 +362,21 @@ stops after two restarts per episode). No new Signal type and no viewer telemetr
 
 Do not rerun checks 4b/6 of `/probe` on this device: the two loopbacks are known to freeze the
 `AFTCA002` hard.
+
+## Áudio — captura do loopback sem processamento de voz (2026-11-29)
+
+Após duas iterações no encoder Opus (`f40d126`: 128 kbps via `setParameters`; `a9ad6b4`: `fmtp`
+fullband estéreo via `setCodecPreferences`), o som continuava **oco/abafado** na `AFTCA002`. A
+causa estava na camada de captura: `getDisplayMedia({ audio: true })` entregava o mix de saída ao
+pipeline de voz do Chromium (AEC/NS/AGC), que remove graves e achata a imagem estéreo.
+
+Correção `1dfc370` (Task 9): `audioCaptureConstraints()` desliga `echoCancellation`,
+`noiseSuppression` e `autoGainControl` no pedido de captura, e a trilha recebe
+`contentHint = "music"` antes do `addTrack`. Viewer segue receive-only; SDP, `iceServers` e
+dependências inalterados.
+
+**Resultado reportado pelo usuário em 2026-11-29: áudio bom na Fire TV.** É confirmação
+subjetiva de qualidade, não medição instrumentada — sem captura de `audioLevel`/dBFS e sem teste
+A/B cego. O `audioLevel` de `?debug=1` é RMS linear (0–1): ~0,2 ≈ −14 dBFS, e não é "20% de
+volume". Se o som voltar a ficar oco, a próxima hipótese são os *enhancements* do dispositivo de
+saída no Windows (documentados em `src/shared/audio.ts`), não o Opus.
