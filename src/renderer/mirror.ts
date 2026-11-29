@@ -16,6 +16,7 @@ import {
 import type { Quality, StartRequest } from "../shared/ipc.ts";
 import type { Signal } from "../shared/protocol.ts";
 import { canRestartIce, RTC_CONFIG } from "../shared/rtc.ts";
+import { audioEncodingParams, type AudioEncodingParams } from "../shared/audio-params.ts";
 
 export type MirrorStatus = "idle" | "starting" | "waiting" | "live" | "reconnecting" | "error";
 
@@ -301,6 +302,16 @@ export function createMirror(): Mirror {
     await sender.setParameters(params);
   }
 
+  /** Aplica parâmetros de fidelidade ao sender de áudio (Opus fullband estéreo). */
+  async function applyAudioParams(sender: RTCRtpSender, params: AudioEncodingParams): Promise<void> {
+    const p = sender.getParameters();
+    if (!(p.encodings?.length)) p.encodings = [{}];
+    const encoding = p.encodings[0]! as { maxBitrate?: number; maxAverageBitrate?: number };
+    encoding.maxBitrate = params.maxBitrate;
+    encoding.maxAverageBitrate = params.maxAverageBitrate;
+    await sender.setParameters(p);
+  }
+
   async function offer(restart = false): Promise<OfferOutcome> {
     const peer = pc;
     if (peer === null) return "failed";
@@ -469,6 +480,15 @@ export function createMirror(): Mirror {
       }
       const audio = capture.getAudioTracks()[0] ?? null;
       if (audio !== null) audioSender = peer.addTrack(audio, capture);
+      if (audioSender !== null) {
+        try {
+          await applyAudioParams(audioSender, audioEncodingParams());
+        } catch (err) {
+          // Não impede o início da transmissão: apenas aviso não-crítico para a UI.
+          const message = err instanceof Error ? err.message : String(err);
+          emit({ error: `Áudio: parâmetros de fidelidade não aplicados: ${message}` });
+        }
+      }
 
       const transceiver = peer.getTransceivers().find((entry) => entry.sender.track === video);
       const capabilities = RTCRtpSender.getCapabilities("video");

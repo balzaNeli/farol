@@ -1062,6 +1062,65 @@ test("stats: expõe métricas ao onChange e zera no stop", async (t) => {
   });
 });
 
+test("start(): áudio recebe parâmetros de fidelidade (Opus fullband estéreo)", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const audio = fakeTrack("audio");
+  const stream = fakeStream(video, audio);
+
+  let capturedAudioParams: unknown = null;
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: true });
+  const RealRTCPC = globalThis.RTCPeerConnection;
+  Object.defineProperty(globalThis, "RTCPeerConnection", {
+    value: class {
+      constructor() {
+        const pc = fakePC();
+        const origAddTrack = pc.addTrack.bind(pc);
+        // Intercepta qualquer sender de áudio criado (incluído o que o mirror usa via peer.addTrack).
+        pc.addTrack = ((t: FakeTrack) => {
+          const sender = origAddTrack(t);
+          if (t.kind === "audio") {
+            const original = sender.setParameters.bind(sender);
+            sender.setParameters = async (p: unknown) => {
+              capturedAudioParams = p;
+              await original(p);
+            };
+          }
+          return sender;
+        }) as FakePC["addTrack"];
+        return pc;
+      }
+    } as unknown,
+    writable: true,
+    configurable: true,
+  });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+
+  const started = await mirror.start({ sourceId: "screen", quality: "1080p", audio: true });
+  assert.equal(started.ok, true, `start falhou: ${(started as { error?: string }).error ?? "desconhecido"}`);
+
+  const params = capturedAudioParams as { encodings: Array<Record<string, unknown>> } | null;
+  assert.equal(params?.encodings[0]?.maxBitrate, 128_000, "sender de áudio deve aplicar maxBitrate 128 kbps");
+  assert.equal(
+    params?.encodings[0]?.maxAverageBitrate,
+    128_000,
+    "sender de áudio deve aplicar maxAverageBitrate 128 kbps",
+  );
+
+  t.after(() => {
+    resetMocks();
+    Object.defineProperty(globalThis, "RTCPeerConnection", {
+      value: RealRTCPC,
+      writable: true,
+      configurable: true,
+    });
+  });
+});
+
 test("onChange: unsubscribe interrompe as emissões", async (t) => {
   installBrowserMocks();
   const { createMirror } = await importMirror();
