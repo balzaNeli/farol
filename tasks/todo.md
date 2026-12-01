@@ -205,3 +205,29 @@ timer novo, revisões de código e React sem achados críticos.
 - [x] Revisões de código e React sem achados críticos
 - [x] Commit `docs(fase2): especificar painel de status ao vivo no host` com `--no-gpg-sign`
 - [x] Ratchet subido em `package.json`, `CONSTRAINTS.md`, neste ledger e no design doc na Task 4
+
+## Lote 1 da auditoria técnica (`docs/AUDITORIA_TECNICA.md`)
+
+Critérios de aceite: nenhum `catch {}` vazio no escopo, nenhum erro de transporte engolido
+silenciosamente, `setAudio` não lança `TypeError`, EX-001 escrevendo `scaleResolutionDownBy`
+não-1.0 quando `nextAdaptive` devolve 1.5, e `npm run verify` 100% verde.
+
+- [x] **C1** `setAudio` — RED `setAudio: release() durante o replaceTrack devolve false em vez de
+  lançar`; GREEN captura `sender`/`track` em `const` + `try/catch` → `false` (SPEC: erro cruza a
+  fronteira como valor). A UI já trata `false` como recusa, sem banner vermelho
+- [x] **A3** timer de stats — RED (falha de `getStats` registra + amostra em voo durante o Stop não
+  gera aviso); GREEN `console.warn("[farol] stats sample discarded: …")` guardado por
+  `run !== generation` — todo caminho para `release()` troca a geração antes
+- [x] **A4** `ws.ts:155` e `main.ts:123` — RED (frame oversized emite `error` — comprovado com
+  probe no `ws` real — + asserção estática em `tests/design.test.ts`); GREEN `console.warn` com
+  prefixo (`[farol ws]`/`[farol]`), `main.ts` silencia durante o quit. Decisão do usuário:
+  `console.warn` nos dois, sem banner na UI (risco de banner obsoleto após o retry de 500 ms)
+- [x] **A1** EX-001 — achado desatualizado: corrigido no `4125574` (2026-11-25). Sem mudança de
+  comportamento; teste confirmatório `setQuality('native') limpa uma válvula EX-001 engatada`
+- [x] Itens 2 (headers HTTP) e 4 (`ipFailures` por IP) — já no `020c060`, cobertos por
+  `tests/security.test.ts`; não alterados
+- [x] **Ruling:** `Watch.tsx:478` (`catch {}` do fullscreen) permanece como está — fora do Lote 1,
+  a auditoria marca como justificado, ESLint `no-empty` ignora bloco só-comentário
+- [x] `docs/manual-tests.md`: seção "Lote 1 da auditoria técnica — transporte e diagnóstico";
+  nenhum item pendente na Fire TV (nenhuma mudança de comportamento no dispositivo)
+- [x] `npx tsc -p tsconfig.json` + `npm run verify` verde; commit `--no-gpg-sign`

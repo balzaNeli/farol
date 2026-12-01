@@ -112,3 +112,13 @@ test("DESIGN.md documents the glass components it ships", async () => {
   }
   assert.match(doc, /backdrop-filter: blur\(18px\) saturate\(140%\)/);
 });
+
+test("transport errors are reported, never swallowed silently", async () => {
+  const main = await read("src/main/main.ts");
+  const ws = await read("src/server/ws.ts");
+  // Um handler `() => undefined` deixa o diagnóstico de rede na LAN sem pista alguma.
+  const silent = /on\("error",\s*\(\)\s*=>\s*undefined\)/;
+
+  assert.doesNotMatch(main, silent, "src/main/main.ts deve registrar o erro do host socket");
+  assert.doesNotMatch(ws, silent, "src/server/ws.ts deve registrar o erro de transporte");
+});

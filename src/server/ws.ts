@@ -151,8 +151,11 @@ export function attachSignalRelay(options: RelayOptions): Relay {
       drop(role.role);
     });
 
-    // A transport error is always followed by "close", which does the cleanup.
-    socket.on("error", () => undefined);
+    // Um erro de transporte é sempre seguido de "close", que faz a limpeza da sessão. Aqui
+    // só registra: engolir o erro deixa o diagnóstico de rede na LAN sem pista nenhuma.
+    socket.on("error", (err) => {
+      console.warn(`[farol ws] ${role.role} transport error: ${err.message}`);
+    });
   });
 
   return {

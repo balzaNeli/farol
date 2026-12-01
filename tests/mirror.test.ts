@@ -33,6 +33,7 @@ type FakeSender = {
   track: FakeTrack | null;
   getParameters: () => { encodings: Array<Record<string, unknown>> };
   setParameters: (p: unknown) => Promise<void>;
+  replaceTrack: (track: FakeTrack | null) => Promise<void>;
   getStats: () => Promise<Map<string, Record<string, unknown>>>;
   setStats: (report: Map<string, Record<string, unknown>>) => void;
 };
@@ -40,7 +41,7 @@ type FakeSender = {
 function fakeSender(track: FakeTrack | null): FakeSender {
   let encodings: Array<Record<string, unknown>> = [];
   let stats = new Map<string, Record<string, unknown>>();
-  return {
+  const sender: FakeSender = {
     track,
     // getParameters() devolve um snapshot no WebRTC real: mutations em params só viram estado
     // quando setParameters() confirma. Devolver a referência viva esconderia falhas de apply.
@@ -50,11 +51,17 @@ function fakeSender(track: FakeTrack | null): FakeSender {
         ...entry,
       }));
     },
+    // O sender real passa a apontar para a nova track; sem isso setAudio(false) pareceria
+    // ter trocado enquanto sender.track ainda aponta para a trilha antiga.
+    replaceTrack: async (next) => {
+      sender.track = next;
+    },
     getStats: async () => stats,
     setStats: (report) => {
       stats = report;
     },
   };
+  return sender;
 }
 
 type FakePC = {
@@ -1241,4 +1248,230 @@ test("onChange: unsubscribe interrompe as emissões", async (t) => {
   mirror.stop();
   assert.equal(emissions, before, "nenhuma emissão depois do unsubscribe");
   t.after(() => resetMocks());
+});
+
+// --- Ciclo de vida do setAudio e do Stop (auditoria C1) ---
+
+test("setAudio: release() durante o replaceTrack devolve false em vez de lançar", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const audio = fakeTrack("audio");
+  const stream = fakeStream(video, audio);
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: true });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  const started = await mirror.start({ sourceId: "screen", quality: "1080p", audio: true });
+  assert.equal(started.ok, true, `start falhou: ${(started as { error?: string }).error ?? "?"}`);
+
+  const sender = createdPCs[0]!.getSenders().find((entry) => entry.track?.kind === "audio");
+  assert.ok(sender, "o start deve criar um sender de áudio");
+
+  // A corrida de C1: enquanto o replaceTrack está em voo, o Stop libera a sessão
+  // (release() zera audioSender e fecha o pc) e o sender rejeita como num pc fechado.
+  sender.replaceTrack = async () => {
+    mirror.stop();
+    throw new DOMException("The RTCPeerConnection is closed", "InvalidStateError");
+  };
+
+  const result = await mirror.setAudio(false);
+  assert.equal(result, false, "uma falha durante a corrida deve virar false, não uma exceção");
+
+  t.after(() => resetMocks());
+});
+
+test("stop(): para as tracks e fecha a conexão", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const audio = fakeTrack("audio");
+  const stream = fakeStream(video, audio);
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: true });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  let status = "";
+  mirror.onChange((s) => {
+    status = s.status;
+  });
+
+  const started = await mirror.start({ sourceId: "screen", quality: "1080p", audio: true });
+  assert.equal(started.ok, true, `start falhou: ${(started as { error?: string }).error ?? "?"}`);
+  const pc = createdPCs[0]!;
+
+  mirror.stop();
+
+  assert.equal(video.stopped, true, "o Stop deve parar a trilha de vídeo");
+  assert.equal(audio.stopped, true, "o Stop deve parar a trilha de áudio");
+  assert.equal(pc.connectionState, "closed", "o Stop deve fechar a peer connection");
+  assert.equal(status, "idle", "o Stop deve devolver o estado a idle");
+
+  t.after(() => resetMocks());
+});
+
+// --- Diagnóstico do timer de stats (auditoria A3) ---
+
+test("stats: falha de getStats registra um aviso em vez de engolir o erro", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const stream = fakeStream(video, null);
+  let sender: FakeSender | null = null;
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: false });
+  const RealRTCPC = globalThis.RTCPeerConnection;
+  Object.defineProperty(globalThis, "RTCPeerConnection", {
+    value: class {
+      constructor() {
+        const pc = fakePC();
+        sender = pc.addTrack(video);
+        return pc;
+      }
+    } as unknown,
+    writable: true,
+    configurable: true,
+  });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  assert.equal((await mirror.start({ sourceId: "screen", quality: "1080p", audio: false })).ok, true);
+
+  sender!.getStats = async () => {
+    throw new Error("the connection closed mid-sample");
+  };
+
+  const warn = t.mock.method(console, "warn");
+  await fireStatsTicks(1);
+
+  assert.equal(warn.mock.callCount(), 1, "uma amostra que falha deve ser registrada, não engolida");
+  assert.match(
+    String(warn.mock.calls[0]?.arguments[0]),
+    /the connection closed mid-sample/,
+    "o aviso deve carregar a causa da falha",
+  );
+
+  t.after(() => {
+    resetMocks();
+    Object.defineProperty(globalThis, "RTCPeerConnection", {
+      value: RealRTCPC,
+      writable: true,
+      configurable: true,
+    });
+  });
+});
+
+test("stats: uma amostra em voo durante o stop não gera aviso", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const stream = fakeStream(video, null);
+  let sender: FakeSender | null = null;
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: false });
+  const RealRTCPC = globalThis.RTCPeerConnection;
+  Object.defineProperty(globalThis, "RTCPeerConnection", {
+    value: class {
+      constructor() {
+        const pc = fakePC();
+        sender = pc.addTrack(video);
+        return pc;
+      }
+    } as unknown,
+    writable: true,
+    configurable: true,
+  });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  assert.equal((await mirror.start({ sourceId: "screen", quality: "1080p", audio: false })).ok, true);
+
+  let rejectStats: ((err: Error) => void) | null = null;
+  sender!.getStats = () =>
+    new Promise((_resolve, reject) => {
+      rejectStats = reject;
+    });
+
+  const warn = t.mock.method(console, "warn");
+  // O tick trava no await do getStats; o Stop acontece com a amostra ainda em voo.
+  const tick = fireStatsTicks(1);
+  mirror.stop();
+  rejectStats?.(new Error("the connection closed mid-sample"));
+  await tick;
+
+  assert.equal(
+    warn.mock.callCount(),
+    0,
+    "uma amostra abortada pelo próprio stop não é uma falha a registrar",
+  );
+
+  t.after(() => {
+    resetMocks();
+    Object.defineProperty(globalThis, "RTCPeerConnection", {
+      value: RealRTCPC,
+      writable: true,
+      configurable: true,
+    });
+  });
+});
+
+// --- EX-001: a válvula engatada não sobrevive a uma troca para native ---
+
+test("setQuality('native') limpa uma válvula EX-001 engatada (sem escala stale)", async (t) => {
+  installBrowserMocks();
+
+  const video = fakeTrack("video");
+  const stream = fakeStream(video, null);
+  const captured: { params: CapturedParams | null } = { params: null };
+  let sender: FakeSender | null = null;
+  getDisplayMediaImpl = async () => stream;
+  mirrorStartImpl = async () => ({ audio: false });
+  const RealRTCPC = globalThis.RTCPeerConnection;
+  Object.defineProperty(globalThis, "RTCPeerConnection", {
+    value: class {
+      constructor() {
+        const pc = fakePC();
+        const next = pc.addTrack(video);
+        const original = next.setParameters.bind(next);
+        next.setParameters = async (p: unknown) => {
+          captured.params = p as CapturedParams;
+          await original(p);
+        };
+        sender = next;
+        return pc;
+      }
+    } as unknown,
+    writable: true,
+    configurable: true,
+  });
+
+  const { createMirror } = await importMirror();
+  const mirror = createMirror();
+  assert.equal((await mirror.start({ sourceId: "screen", quality: "1080p", audio: false })).ok, true);
+
+  // Duas amostras cpu consecutivas engatam a válvula (EX-001).
+  sender!.setStats(videoReport("cpu", null, 1));
+  await fireStatsTicks(1);
+  sender!.setStats(videoReport("cpu", null, 2));
+  await fireStatsTicks(1);
+  assert.equal(captured.params?.scaleResolutionDownBy, 1.5, "pré-condição: válvula engatada");
+
+  assert.equal(await mirror.setQuality("native"), true);
+  assert.equal(captured.params?.scaleResolutionDownBy, 1.0, "native não pode herdar a escala 1.5");
+  assert.equal(
+    captured.params?.encodings[0]?.scaleResolutionDownBy,
+    undefined,
+    "native limpa a escala de encodings[0]",
+  );
+
+  t.after(() => {
+    resetMocks();
+    Object.defineProperty(globalThis, "RTCPeerConnection", {
+      value: RealRTCPC,
+      writable: true,
+      configurable: true,
+    });
+  });
 });

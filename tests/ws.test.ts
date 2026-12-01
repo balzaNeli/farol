@@ -183,6 +183,8 @@ test("a dead viewer wakes the host with bye, and the next viewer can pair immedi
 
 test("an oversized frame closes the socket instead of the process", async (t) => {
   const r = await rig(t);
+  // O aviso esperado deste cenário é asserted pelo teste vizinho; aqui só poluiria a saída.
+  t.mock.method(console, "warn");
   const host = r.host();
   await host.opened();
   const viewer = r.viewer(await r.token());
@@ -193,6 +195,25 @@ test("an oversized frame closes the socket instead of the process", async (t) =>
   assert.equal(await viewer.closed(), 1009);
   assert.equal(await host.closed(), 1000);
   assert.equal(r.pairing.status().viewer, null);
+});
+
+test("a transport error is reported instead of swallowed silently", async (t) => {
+  const r = await rig(t);
+  const warn = t.mock.method(console, "warn");
+  const host = r.host();
+  await host.opened();
+  const viewer = r.viewer(await r.token());
+  await viewer.opened();
+
+  // O frame oversized faz o receiver do servidor emitir "error" no socket do viewer.
+  viewer.sendRaw(JSON.stringify({ type: "offer", sdp: "x".repeat(300 * 1024) }));
+  assert.equal(await viewer.closed(), 1009);
+
+  const messages = warn.mock.calls.map((call) => String(call.arguments[0]));
+  assert.ok(
+    messages.some((message) => message.includes("Max payload size exceeded")),
+    `um erro de transporte não pode ser engolido; avisos registrados: ${JSON.stringify(messages)}`,
+  );
 });
 
 test("a second host socket replaces the first", async (t) => {

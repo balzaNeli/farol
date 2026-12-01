@@ -506,8 +506,14 @@ export function createMirror(): Mirror {
               return true;
             });
             if (applied) adaptive = decision.state;
-          } catch {
-            // stats são best-effort; uma conexão fechada rejeita getStats()/setParameters()
+          } catch (err) {
+            // stats são best-effort: uma conexão fechada rejeita getStats()/setParameters().
+            // Durante o encerramento o aviso seria só ruído (o timer já foi limpo e a sessão
+            // mudou de geração); fora dele, registrar é obrigatório — a válvula EX-001 e o
+            // painel de status dependem deste timer, e engolir a falha as deixaria mudas.
+            if (run !== generation) return;
+            const message = err instanceof Error ? err.message : String(err);
+            console.warn(`[farol] stats sample discarded: ${message}`);
           }
         }, 3000);
       }
@@ -618,11 +624,22 @@ export function createMirror(): Mirror {
     const available = await window.mirror.setAudio(on);
     if (operation !== pendingOperation) return false;
     if (on && !available) return false;
-    if (audioSender === null || audioTrack === null) return true;
+    // Captura em const: release() pode zerar audioSender/audioTrack enquanto o replaceTrack
+    // abaixo ainda está em voo, e uma leitura posterior das variáveis de estado seria null.
+    const sender = audioSender;
+    const track = audioTrack;
+    if (sender === null || track === null) return true;
 
-    await audioSender.replaceTrack(on ? audioTrack : null);
+    try {
+      await sender.replaceTrack(on ? track : null);
+    } catch {
+      // A sessão pode ter sido encerrada durante o await (pc fechado, trilha parada):
+      // o estado de áudio não mudou, então vira `false` em vez de uma exceção (SPEC:
+      // erro cruza a fronteira como valor). O `false` já é tratado pela UI como recusa.
+      return false;
+    }
     if (operation !== pendingOperation) return false;
-    audioTrack.enabled = on;
+    track.enabled = on;
     emit({ audio: on });
     return true;
   }

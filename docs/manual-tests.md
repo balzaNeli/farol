@@ -380,3 +380,31 @@ subjetiva de qualidade, não medição instrumentada — sem captura de `audioLe
 A/B cego. O `audioLevel` de `?debug=1` é RMS linear (0–1): ~0,2 ≈ −14 dBFS, e não é "20% de
 volume". Se o som voltar a ficar oco, a próxima hipótese são os *enhancements* do dispositivo de
 saída no Windows (documentados em `src/shared/audio.ts`), não o Opus.
+
+## Lote 1 da auditoria técnica — transporte e diagnóstico (2026-11-30)
+
+Avaliação automática da auditoria (`docs/AUDITORIA_TECNICA.md`, Lote 1). Tudo abaixo é coberto
+por teste; nenhum item exige medição na Fire TV — o que exige hardware está marcado.
+
+Automated evidence: `tests/mirror.test.ts` (`setAudio` resolving `false` when `release()` races
+the `replaceTrack`, Stop stopping both tracks and closing the peer connection, a failed stats
+sample logging instead of being swallowed, an in-flight sample during Stop staying silent, and
+the EX-001 valve clearing its `scaleResolutionDownBy` on a switch to `native`),
+`tests/ws.test.ts` (an oversized frame logs the transport error) and
+`tests/design.test.ts` (no `on("error", () => undefined)` handler in `src/main` or
+`src/server`).
+
+**Resolved:**
+
+| # | Check | Result |
+|---|---|---|
+| C1 | `setAudio()` race: `replaceTrack` rejects while `release()` closes the peer connection | Fixed — sender/track captured in `const`, failure returns `false` (SPEC: errors cross boundaries as values), never throws. Test: `setAudio: release() durante o replaceTrack devolve false em vez de lançar` |
+| A3 | `catch {}` on the stats timer swallowed `getStats()`/`setParameters()` failures | Fixed — logs `[farol] stats sample discarded: …`, guarded by `run !== generation` so teardown stays quiet. Tests: failed sample logs; in-flight sample during Stop logs nothing |
+| A4 | `socket.on("error", () => undefined)` in `ws.ts` and `main.ts` | Fixed — both log (`[farol ws] …`, `[farol] host socket: …`); `main.ts` skips the noise during quit. Tests: oversized frame logs; static assertion forbids the silent handler |
+| A1 | EX-001 valve reported inert | Already fixed in `4125574` (2026-11-25): `params.scaleResolutionDownBy` written at the top level. Confirmed by test: two `cpu` samples engage 1.5, then `native` clears it |
+| — | Security headers and per-IP lockout | Already implemented in `020c060`; covered by `tests/security.test.ts` — no change |
+| — | `Watch.tsx:478` empty `catch` (fullscreen) | Intentional, out of Lote 1 scope: fullscreen is optional on browsers that refuse it, the audit marks it justified, and ESLint's `no-empty` ignores comment-only blocks. Ruling recorded in `tasks/todo.md` |
+
+**Pending on `AFTCA002`:** none — no behavior change reaches the device. The Stop teardown
+(tracks stopped, connection `closed`) and the `console.warn` lines are asserted in unit tests;
+reading them off the Fire TV console adds nothing the tests do not already prove.

@@ -120,7 +120,11 @@ function connectHost(port: number, hostToken: string): void {
     retry.unref();
   });
 
-  socket.on("error", () => undefined); // "close" always follows and schedules the retry
+  socket.on("error", (err) => {
+    // "close" sempre segue e agenda o retry de 500 ms; aqui só registra, porque engolir o
+    // erro deixa o diagnóstico de rede na LAN sem pista. Durante o quit é só ruído.
+    if (!quitting) console.warn(`[farol] host socket: ${err.message}`);
+  });
 }
 
 function sendToViewer(signal: Signal): void {
